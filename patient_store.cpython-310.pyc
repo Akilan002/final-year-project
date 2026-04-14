@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Twin Medical Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #070d1a;
+    --surface: #0e1829;
+    --surface2: #152035;
+    --border: rgba(255,255,255,0.07);
+    --accent: #00d4ff;
+    --accent2: #0066ff;
+    --danger: #ff3b5c;
+    --safe: #00e89d;
+    --text: #e8f0ff;
+    --muted: #5a6a88;
+    --glow-safe: rgba(0,232,157,0.15);
+    --glow-risk: rgba(255,59,92,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 800px;
+    height: 400px;
+    background: radial-gradient(ellipse, rgba(0,102,255,0.12) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px 60px;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 36px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-icon {
+    width: 44px;
+    height: 44px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 0 20px rgba(0,212,255,0.3);
+  }
+
+  .logo-text h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  .logo-text p {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 8px 16px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--safe);
+    border-radius: 50%;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.3; transform: scale(0.75); }
+  }
+
+  /* ── Prediction Banner ── */
+  .prediction-banner {
+    border-radius: 16px;
+    padding: 28px 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    border: 1px solid var(--border);
+    transition: all 0.5s ease;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .prediction-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transition: opacity 0.5s ease;
+    pointer-events: none;
+  }
+
+  .prediction-banner.safe {
+    border-color: rgba(0,232,157,0.35);
+    box-shadow: 0 0 40px var(--glow-safe);
+  }
+
+  .prediction-banner.safe::before {
+    background: linear-gradient(135deg, rgba(0,232,157,0.06) 0%, transparent 60%);
+  }
+
+  .prediction-banner.risk {
+    border-color: rgba(255,59,92,0.4);
+    box-shadow: 0 0 60px var(--glow-risk);
+    animation: riskPulse 2s ease-in-out infinite;
+  }
+
+  .prediction-banner.risk::before {
+    background: linear-gradient(135deg, rgba(255,59,92,0.08) 0%, transparent 60%);
+  }
+
+  @keyframes riskPulse {
+    0%, 100% { box-shadow: 0 0 40px var(--glow-risk); }
+    50%       { box-shadow: 0 0 80px rgba(255,59,92,0.3); }
+  }
+
+  .pred-left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .pred-icon { font-size: 44px; line-height: 1; transition: all 0.4s; }
+
+  .pred-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 6px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .pred-value {
+    font-size: 28px;
+    font-weight: 700;
+    font-family: 'Space Mono', monospace;
+    transition: color 0.4s;
+    line-height: 1.1;
+  }
+
+  .pred-value.safe { color: var(--safe); }
+  .pred-value.risk { color: var(--danger); }
+
+  .pred-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .pred-right { text-align: right; }
+
+  .prob-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .prob-bar-wrap {
+    width: 200px;
+    height: 8px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 4px;
+    overflow: visible;
+    margin-bottom: 10px;
+    position: relative;
+  }
+
+  /* Threshold marker at 25% position */
+  .prob-bar-wrap::after {
+    content: '▲';
+    position: absolute;
+    left: calc(25% - 5px);
+    top: 10px;
+    font-size: 9px;
+    color: rgba(255,255,255,0.3);
+  }
+
+  .prob-bar-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .prob-bar-inner::after {
+    content: '';
+    position: absolute;
+    left: 25%;
+    top: 0;
+    width: 2px;
+    height: 100%;
+    background: rgba(255,255,255,0.35);
+  }
+
+  .prob-bar {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s ease, background 0.4s;
+    background: var(--safe);
+  }
+
+  .prob-bar.risk { background: var(--danger); }
+
+  .prob-number {
+    font-family: 'Space Mono', monospace;
+    font-size: 26px;
+    font-weight: 700;
+    transition: color 0.4s;
+  }
+
+  .prob-number.safe { color: var(--safe); }
+  .prob-number.risk { color: var(--danger); }
+
+  /* ── Debug Strip ── */
+  .debug-strip {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-bottom: 28px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .debug-strip span b { color: var(--accent); }
+
+  /* ── Section Title ── */
+  .section-title {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+  }
+
+  /* ── Vitals Grid ── */
+  .vitals-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .vital-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s, transform 0.2s;
+  }
+
+  .vital-card:hover {
+    border-color: rgba(0,212,255,0.25);
+    transform: translateY(-2px);
+  }
+
+  .vital-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .vital-card:hover::after { opacity: 1; }
+
+  .vital-icon { font-size: 20px; margin-bottom: 10px; display: block; }
+
+  .vital-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .vital-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+    transition: all 0.3s;
+  }
+
+  .vital-unit {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .vital-card.bp {
+    grid-column: span 2;
+    display: flex;
+    align-items: center;
+  }
+
+  .bp-section { flex: 1; padding: 0 16px; }
+  .bp-section:first-child { padding-left: 0; }
+
+  .bp-divider {
+    width: 1px;
+    height: 70px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  /* ── Chart ── */
+  .chart-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 32px;
+  }
+
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .chart-legend {
+    display: flex;
+    gap: 16px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .legend-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+
+  canvas#historyChart { width: 100% !important; height: 190px !important; }
+
+  /* ── Footer ── */
+  .dash-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  @media (max-width: 700px) {
+    .vitals-grid { grid-template-columns: repeat(2, 1fr); }
+    .vital-card.bp { grid-column: span 2; }
+    .prediction-banner { flex-direction: column; gap: 20px; }
+    .pred-right { text-align: left; }
+    .prob-bar-wrap { width: 100%; }
+    header { flex-direction: column; gap: 16px; text-align: center; }
+    .debug-strip { font-size: 10px; gap: 12px; }
+  }
+
+  /* ── Nav ── */
+  .top-nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    gap: 4px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .nav-link {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 14px 20px;
+    font-size: 12px; font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    transition: color .2s, border-color .2s;
+  }
+  .nav-link:hover  { color: var(--text); }
+  .nav-link.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+
+  /* ── Patient ID Card ── */
+  .patient-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .patient-avatar {
+    width: 42px; height: 42px;
+    background: linear-gradient(135deg, #1a3a6e, #0066ff);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+    border: 2px solid rgba(0,212,255,0.3);
+  }
+
+  .patient-info { line-height: 1; }
+
+  .patient-id-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 5px;
+  }
+
+  .patient-id-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.5px;
+  }
+
+  .patient-meta {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .patient-status {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    padding: 3px 10px;
+    border-radius: 10px;
+    background: rgba(0,232,157,0.1);
+    border: 1px solid rgba(0,232,157,0.2);
+    color: var(--safe);
+    margin-top: 5px;
+  }
+
+  .patient-status.risk-status {
+    background: rgba(255,59,92,0.1);
+    border-color: rgba(255,59,92,0.2);
+    color: var(--danger);
+  }
+
+  .status-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--safe);
+  }
+
+  .status-dot.risk { background: var(--danger); }
+
+
+</style>
+</head>
+
+<body>
+
+<nav class="top-nav">
+  <a href="/"                   class="nav-link active">🫀 Patient Dashboard</a>
+  <a href="/security-dashboard" class="nav-link">🛡️ Attack Monitor</a>
+  <a href="/security"           class="nav-link" target="_blank">📡 Security API</a>
+  <a href="/attacks"            class="nav-link" target="_blank">⚡ Attack Feed</a>
+  <a href="/alerts"             class="nav-link" target="_blank">🚨 Alerts</a>
+</nav>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🫀</div>
+      <div class="logo-text">
+        <h1>DigitalTwin</h1>
+        <p>Patient Monitoring System</p>
+      </div>
+    </div>
+
+    <!-- Patient ID Card -->
+    <div class="patient-card">
+      <div class="patient-avatar">👤</div>
+      <div class="patient-info">
+        <div class="patient-id-label">Patient ID</div>
+        <div class="patient-id-value" id="patientId">PT-000000</div>
+        <div class="patient-meta" id="patientMeta">Digital Twin · Live Monitoring</div>
+        <div class="patient-status" id="patientStatus">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Monitoring...</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="live-badge">
+      <span class="live-dot"></span>
+      LIVE · Every 3s
+    </div>
+  </header>
+
+  <!-- AI Prediction Banner -->
+  <div class="prediction-banner safe" id="predictionBanner">
+    <div class="pred-left">
+      <div class="pred-icon" id="predIcon">🫀</div>
+      <div>
+        <div class="pred-label">AI Prediction</div>
+        <div class="pred-value safe" id="predValue">Loading...</div>
+        <div class="pred-sub" id="predSub">Threshold: 0.25</div>
+      </div>
+    </div>
+    <div class="pred-right">
+      <div class="prob-label">Risk Probability</div>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-inner">
+          <div class="prob-bar" id="probBar" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="prob-number safe" id="probNumber">--%</div>
+    </div>
+  </div>
+
+  <!-- Debug strip shows exact raw server values -->
+  <div class="debug-strip">
+    <span>PREDICTION: <b id="dbPred">--</b></span>
+    <span>PROBABILITY: <b id="dbProb">--</b></span>
+    <span>LABEL_COLOR: <b id="dbColor">--</b></span>
+    <span>THRESHOLD: <b id="dbThresh">0.25</b></span>
+  </div>
+
+  <!-- Vitals -->
+  <div class="section-title">— Vital Signs</div>
+  <div class="vitals-grid">
+
+    <div class="vital-card">
+      <span class="vital-icon">🧬</span>
+      <div class="vital-label">Age</div>
+      <div class="vital-value" id="age">--</div>
+      <div class="vital-unit">years</div>
+    </div>
+
+    <div class="vital-card">
+      <span class="vital-icon">💓</span>
+      <div class="vital-label">Heart Rate</div>
+      <div class="vital-value" id="hr">--</div>
+      <div class="vital-unit">bpm</div>
+    </div>
+
+    <div class="vital-card">
+      <span class="vital-icon">🩸</span>
+      <div class="vital-label">Cholesterol</div>
+      <div class="vital-value" id="chol">--</div>
+      <div class="vital-unit">mg/dL</div>
+    </div>
+
+    <div class="vital-card bp">
+      <div class="bp-section">
+        <span class="vital-icon">📈</span>
+        <div class="vital-label">Systolic BP</div>
+        <div class="vital-value" id="sys">--</div>
+        <div class="vital-unit">mmHg</div>
+      </div>
+      <div class="bp-divider"></div>
+      <div class="bp-section">
+        <span class="vital-icon">📉</span>
+        <div class="vital-label">Diastolic BP</div>
+        <div class="vital-value" id="dia">--</div>
+        <div class="vital-unit">mmHg</div>
+      </div>
+    </div>
+
+    <div class="vital-card">
+      <span class="vital-icon">🍬</span>
+      <div class="vital-label">Glucose</div>
+      <div class="vital-value" id="glu">--</div>
+      <div class="vital-unit">mg/dL</div>
+    </div>
+
+  </div>
+
+  <!-- Risk History Chart -->
+  <div class="chart-section">
+    <div class="chart-header">
+      <div class="section-title" style="margin-bottom:0">— Risk Probability History</div>
+      <div class="chart-legend">
+        <span><span class="legend-dot" style="background:var(--safe)"></span>Safe</span>
+        <span><span class="legend-dot" style="background:var(--danger)"></span>Risk</span>
+        <span><span class="legend-dot" style="background:rgba(255,255,255,0.25)"></span>Threshold (0.25)</span>
+      </div>
+    </div>
+    <canvas id="historyChart"></canvas>
+  </div>
+
+  <!-- Footer -->
+  <div class="dash-footer">
+    <span>Digital Twin v1.0 · AI Powered · Threshold: 0.25</span>
+    <span id="lastUpdated">Last updated: --</span>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+
+<script>
+  const THRESHOLD  = 0.25;
+  const MAX_POINTS = 20;
+  const probHistory  = [];
+  const labelHistory = [];
+
+  // ── Chart ──
+  const ctx = document.getElementById('historyChart').getContext('2d');
+  const histChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labelHistory,
+      datasets: [
+        {
+          label: 'Risk Probability',
+          data: probHistory,
+          borderColor: '#00d4ff',
+          backgroundColor: 'rgba(0,212,255,0.05)',
+          borderWidth: 2,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: function(c) {
+            const v = c.raw;
+            return (v !== undefined && v > THRESHOLD) ? '#ff3b5c' : '#00e89d';
+          },
+          pointBorderColor: 'transparent',
+        },
+        {
+          label: 'Threshold',
+          data: [],
+          borderColor: 'rgba(255,255,255,0.2)',
+          borderWidth: 1.5,
+          borderDash: [6, 4],
+          pointRadius: 0,
+          fill: false,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#0e1829',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#5a6a88',
+          bodyColor: '#e8f0ff',
+          titleFont: { family: 'Space Mono', size: 10 },
+          bodyFont: { family: 'Space Mono', size: 12 },
+          callbacks: {
+            label: c => {
+              const v = c.raw;
+              const pct = (v * 100).toFixed(1);
+              return ` ${v > THRESHOLD ? '⚠ RISK' : '✓ SAFE'}  —  ${pct}%`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#5a6a88', font: { family: 'Space Mono', size: 10 }, maxTicksLimit: 8, maxRotation: 0 },
+          border: { color: 'rgba(255,255,255,0.06)' }
+        },
+        y: {
+          min: 0, max: 1,
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: {
+            color: '#5a6a88',
+            font: { family: 'Space Mono', size: 10 },
+            callback: v => `${(v * 100).toFixed(0)}%`,
+            stepSize: 0.25
+          },
+          border: { color: 'rgba(255,255,255,0.06)' }
+        }
+      },
+      animation: { duration: 350 }
+    }
+  });
+
+  // ── Fetch & Update ──
+  function updateDashboard() {
+    fetch("/data")
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(result => {
+        // ── Declare all variables FIRST ──────────────────────
+        const isRisk     = (result.label_color === "risk");
+        const colorClass = isRisk ? "risk" : "safe";
+        const prob       = parseFloat(result.probability);
+        const probPct    = (prob * 100).toFixed(1);
+
+        // ── Patient ID ────────────────────────────────────
+        const pid = result.data.patient_id || result.patient_id || "PT-000000";
+        document.getElementById("patientId").innerText = pid;
+
+        const statusEl  = document.getElementById("patientStatus");
+        const dotEl     = document.getElementById("statusDot");
+        const statusTxt = document.getElementById("statusText");
+
+        if (isRisk) {
+          statusEl.className  = "patient-status risk-status";
+          dotEl.className     = "status-dot risk";
+          statusTxt.innerText = "HIGH RISK";
+        } else {
+          statusEl.className  = "patient-status";
+          dotEl.className     = "status-dot";
+          statusTxt.innerText = "STABLE";
+        }
+
+        // ── Vital Signs ───────────────────────────────────
+        document.getElementById("age").innerText  = result.data.age          ?? "--";
+        document.getElementById("hr").innerText   = result.data.heart_rate   ?? "--";
+        document.getElementById("chol").innerText = result.data.cholesterol  ?? "--";
+        document.getElementById("sys").innerText  = result.data.systolic_bp  ?? "--";
+        document.getElementById("dia").innerText  = result.data.diastolic_bp ?? "--";
+        document.getElementById("glu").innerText  = result.data.glucose      ?? "--";
+
+        // Banner glow
+        document.getElementById("predictionBanner").className = `prediction-banner ${colorClass}`;
+
+        // Icon
+        document.getElementById("predIcon").innerText = isRisk ? "⚠️" : "✅";
+
+        // Prediction text
+        const predEl = document.getElementById("predValue");
+        predEl.innerText  = result.prediction;
+        predEl.className  = `pred-value ${colorClass}`;
+
+        // Sub line
+        document.getElementById("predSub").innerText =
+          `Threshold: ${result.threshold ?? THRESHOLD}  ·  Raw prob: ${prob.toFixed(4)}`;
+
+        // Progress bar
+        const bar = document.getElementById("probBar");
+        bar.style.width = `${Math.min(prob * 100, 100)}%`;
+        bar.className   = `prob-bar${isRisk ? " risk" : ""}`;
+
+        // Percentage number
+        const numEl = document.getElementById("probNumber");
+        numEl.innerText  = `${probPct}%`;
+        numEl.className  = `prob-number ${colorClass}`;
+
+        // Debug strip
+        document.getElementById("dbPred").innerText  = result.prediction;
+        document.getElementById("dbProb").innerText  = prob.toFixed(4);
+        document.getElementById("dbColor").innerText = result.label_color;
+        document.getElementById("dbThresh").innerText = result.threshold ?? THRESHOLD;
+
+        // Chart history
+        const now = new Date().toLocaleTimeString('en-US',
+          { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        probHistory.push(prob);
+        labelHistory.push(now);
+        if (probHistory.length > MAX_POINTS) { probHistory.shift(); labelHistory.shift(); }
+
+        histChart.data.datasets[1].data = Array(probHistory.length).fill(THRESHOLD);
+        histChart.update();
+
+        document.getElementById("lastUpdated").innerText = `Last updated: ${now}`;
+
+        console.log(`[${now}] prediction="${result.prediction}" | prob=${prob} | label_color="${result.label_color}" | threshold=${result.threshold}`);
+      })
+      .catch(err => {
+        console.error("Fetch error:", err);
+      });
+  }
+
+  setInterval(updateDashboard, 3000);
+  updateDashboard();
+</script>
+</body>
+</html>
